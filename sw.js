@@ -1,5 +1,5 @@
 // オンライン時は最新版、オフライン時はキャッシュを使用する Service Worker
-const C = "mindmap-1.58.0-1795838270631";
+const C = "mindmap-1.61.0-1795842143837";
 const ASSETS = ["./", "./index.html", "./index-app.js", "./safety.js", "./manifest.webmanifest", "./icon.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(C).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
