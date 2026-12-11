@@ -167,7 +167,8 @@
       exportedAt: new Date().toISOString(),
       maps: s.maps,
       order: s.order,
-      current: s.current
+      current: s.current,
+      deleted: window.__mmSync ? window.__mmSync.tombstones() : {}
     });
     var name = "mindmap-backup-" + stamp(new Date()) + ".json";
     var done = function () {
@@ -237,10 +238,12 @@
       lsSet(KEY_SAVED_AT, String(at));
       writeState({ at: at, data: json }).catch(function () {});
       if (failing) { failing = false; hide("fail"); }
+      if (window.__mmSync) window.__mmSync.onLocalSave(json);
     },
     fail: function (json, err) {
       latest = json;
       failing = true;
+      if (window.__mmSync) window.__mmSync.onLocalSave(json);
       var at = Date.now();
       writeState({ at: at, data: json }).then(function () {
         banner("fail", "danger",
@@ -268,7 +271,24 @@
         pendingBackups = list;
       }
     },
-    exportAll: exportAll
+    exportAll: exportAll,
+    // 最新の保存データ (JSON 文字列)
+    current: function () { return currentData(); },
+    // 統合の前に今の状態を自動バックアップへ残す
+    snapshot: function (json, title) {
+      if (!json) return;
+      var list = (backupsCache || legacyBackups()).slice();
+      var count = 0;
+      try { var st = JSON.parse(json); for (var k in st.maps) count += Object.keys(st.maps[k].nodes || {}).length; } catch (e) {}
+      list.unshift({ id: "snap" + Date.now().toString(36), at: new Date().toISOString(), title: title || "統合前の状態", count: count, data: json });
+      safe.saveBackups(list.slice(0, 8));
+    },
+    toast: function (text, tone) {
+      banner("toast", tone || "info", text, [{ label: "閉じる", onClick: function () { hide("toast"); } }]);
+      setTimeout(function () { hide("toast"); }, 4000);
+    },
+    banner: banner,
+    hide: hide
   };
   window.__mmSafe = safe;
 
