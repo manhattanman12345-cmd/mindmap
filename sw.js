@@ -1,5 +1,5 @@
 // オンライン時は最新版、オフライン時はキャッシュを使用する Service Worker
-const C = "mindmap-1.65.0-1795852794787";
+const C = "mindmap-1.66.0-1796963853571";
 const ASSETS = ["./", "./index.html", "./index-app.js", "./safety.js", "./sync.js", "./manifest.webmanifest", "./icon.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(C).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -17,8 +17,12 @@ self.addEventListener("fetch", (e) => {
         if (response.ok) {
           const copy = response.clone();
           caches.open(C).then((cache) => cache.put(e.request, copy));
+          return response;
         }
-        return response;
+        // サイトが止まっている (404 など) ときも、保存済みのアプリで動き続ける
+        return caches.match(e.request, { ignoreSearch: true })
+          .then((cached) => cached || (e.request.mode === "navigate" ? caches.match("./index.html") : null))
+          .then((cached) => cached || response);
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true })
         .then((cached) => cached || caches.match("./index.html")))
