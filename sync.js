@@ -185,7 +185,31 @@
   // ---------------- 同期の実行 ----------------
   var running = null, again = false, timer = null, lastErr = "", status = "";
   var prevIds = null;
-  function setStatus(t) { status = t; var el = document.getElementById("mm-sync-status"); if (el) el.textContent = t; }
+  function setStatus(t) {
+    status = t;
+    var el = document.getElementById("mm-sync-status");
+    if (el) el.textContent = t;
+    renderBadge();
+  }
+  // ツールバーの同期状態: 同期がオンのときだけ表示する (スマホでは記号だけ)
+  function renderBadge() {
+    var b = document.getElementById("mm-sync-badge");
+    if (!b) return;
+    var c = conf();
+    if (!c || !c.on) { b.textContent = ""; b.className = "sync-badge tb-pri"; return; }
+    var kind, icon, text;
+    if (running) { kind = "busy"; icon = "☁"; text = "同期中…"; }
+    else if (lastErr) { kind = "err"; icon = "⚠"; text = "同期エラー"; }
+    else if (!navigator.onLine) { kind = ""; icon = "☁"; text = "オフライン"; }
+    else {
+      var last = +lsGet(KEY_LAST) || 0;
+      kind = last ? "ok" : ""; icon = "☁";
+      text = last ? "同期済み " + new Date(last).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) : "未同期";
+    }
+    b.className = "sync-badge tb-pri " + kind;
+    b.innerHTML = '<span class="ic" aria-hidden="true">' + icon + '</span><span class="tx">' + text + "</span>";
+    b.setAttribute("aria-label", "同期: " + text);
+  }
 
   function syncNow(opts) {
     var c = conf();
@@ -246,6 +270,7 @@
       return false;
     }).then(function (r) {
       running = null;
+      renderBadge();
       if (again) { again = false; schedule(500); }
       return r;
     });
@@ -337,7 +362,7 @@
     $(".mm-x").onclick = close;
     wrap.addEventListener("pointerdown", function (e) { if (e.target === wrap) close(); });
     $(".mm-off").onclick = function () {
-      var cc = conf() || {}; cc.on = false; lsSet(KEY_CONF, JSON.stringify(cc));
+      var cc = conf() || {}; cc.on = false; lsSet(KEY_CONF, JSON.stringify(cc)); lastErr = "";
       setStatus("同期を止めました (この端末のマップはそのまま残ります)");
       $(".mm-now").style.display = "none"; $(".mm-off").style.display = "none";
     };
@@ -402,6 +427,9 @@
 
   function start() {
     injectStyle();
+    // ツールバーはアプリ本体が後から描くので、少し待ってから表示する
+    setTimeout(renderBadge, 300);
+    window.addEventListener("offline", renderBadge);
     var st = localState();
     prevIds = st && st.maps ? Object.keys(st.maps) : null;
     var c = conf();
